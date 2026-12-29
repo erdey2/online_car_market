@@ -3,4 +3,4 @@ from django.apps import AppConfig
 
 class LotteryConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
-    name = 'lottery'
+    name = 'online_car_market.lottery'
