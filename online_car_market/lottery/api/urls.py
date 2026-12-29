@@ -1,36 +1,84 @@
-from django.urls import path, include
-from rest_framework.routers import DefaultRouter
-from .views import (CarViewSet, CarMakeViewSet, CarModelViewSet, FavoriteCarViewSet, CarViewViewSet,
-                    UserCarsViewSet, PopularCarsViewSet, ContactViewSet, CarVerificationViewSet,
-                    CarImageViewSet, CarMakeRequestViewSet, CarModelRequestViewSet, CarReportViewSet)
 
-router = DefaultRouter()
+from django.urls import path
+from .views.campaign import (CampaignListView, CampaignDetailView, AdminCampaignListCreateView,
+                             LotteryPaymentCreateView, MyLotteryPaymentsView, MyLotteryEntriesView,
+                             AdminPaymentReviewView, LotteryWinnerListView, AdminPendingPaymentsView,
+                             AdminPaymentReviewView, AdminCampaignCloseView, AdminCampaignDrawView)
 
-# cars
-router.register(r'cars', CarViewSet, basename='cars')
+app_name = "lottery"
 
-# Master Data (Admin Managed)
-router.register(r'makes', CarMakeViewSet)
-router.register(r'models', CarModelViewSet, basename="car-model")
-
-# Make/model requests (seller/broker request, admin approve)
-router.register(r'make-requests', CarMakeRequestViewSet, basename='car-make-requests')
-router.register(r'model-requests', CarModelRequestViewSet, basename='car-model-requests')
-
-# verification
-router.register(r'car-verifications', CarVerificationViewSet, basename="car-verifications")
-
-# view/favorites
-router.register(r'car-favorites', FavoriteCarViewSet, basename='favorites')
-router.register(r'car-views', CarViewViewSet, basename='car-view')
-
-router.register(r'user-cars', UserCarsViewSet, basename='user-car')
-router.register(r'popular-cars', PopularCarsViewSet, basename='popular-car')
-router.register(r'contacts', ContactViewSet, basename='contact')
-router.register(r'car-images', CarImageViewSet, basename='car-images')
-router.register(r"car-reports", CarReportViewSet, basename="car-report")
 
 urlpatterns = [
-    path('', include(router.urls)),
-]
 
+    # Public campaign endpoints
+    path(
+        "campaigns/",
+        CampaignListView.as_view(),
+        name="campaign-list"
+    ),
+
+    path(
+        "campaigns/<int:pk>/",
+        CampaignDetailView.as_view(),
+        name="campaign-detail"
+    ),
+
+    # Participant payment endpoints
+    path(
+        "payments/",
+        LotteryPaymentCreateView.as_view(),
+        name="payment-create"
+    ),
+
+    path(
+        "my-payments/",
+        MyLotteryPaymentsView.as_view(),
+        name="my-payments"
+    ),
+
+    # Participant entry endpoints
+    path(
+        "my-entries/",
+        MyLotteryEntriesView.as_view(),
+        name="my-entries"
+    ),
+
+    # Public winner endpoints
+    path(
+        "winners/",
+        LotteryWinnerListView.as_view(),
+        name="winner-list"
+    ),
+
+    # Admin campaign endpoints
+    path(
+        "admin/campaigns/",
+        AdminCampaignListCreateView.as_view(),
+        name="admin-campaign-list"
+    ),
+
+    path(
+        "admin/campaigns/<int:pk>/close/",
+        AdminCampaignCloseView.as_view(),
+        name="admin-campaign-close"
+    ),
+
+    path(
+        "admin/campaigns/<int:pk>/draw/",
+        AdminCampaignDrawView.as_view(),
+        name="admin-campaign-draw"
+    ),
+
+    # Admin payment endpoints
+    path(
+        "admin/payments/",
+        AdminPendingPaymentsView.as_view(),
+        name="admin-pending-payments"
+    ),
+
+    path(
+        "admin/payments/<int:pk>/review/",
+        AdminPaymentReviewView.as_view(),
+        name="admin-payment-review"
+    ),
+]
