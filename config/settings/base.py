@@ -90,6 +90,7 @@ LOCAL_APPS = [
     "online_car_market.payroll",
     "online_car_market.advertisement",
     "online_car_market.payment",
+    "online_car_market.lottery",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
