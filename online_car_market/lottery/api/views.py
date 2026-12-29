@@ -11,11 +11,12 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse
 from ..models import LotteryCampaign, LotteryPayment, LotteryEntry, LotteryWinner
 from .serializers import (LotteryCampaignListSerializer, LotteryCampaignCreateSerializer,
                           LotteryPaymentListSerializer, LotteryPaymentCreateSerializer,
-                          LotteryEntrySerializer, LotteryWinnerSerializer)
+                          LotteryEntrySerializer, LotteryWinnerSerializer, LotteryPaymentReviewSerializer)
 
 from ..services.campaign_service import close_campaign_if_required
 from ..services.payment_service import approve_payment
 from ..services.draw_service import perform_draw
+
 from ..permissions import IsLotteryAdmin, IsSuperAdmin
 
 class CampaignListView(generics.ListAPIView):
