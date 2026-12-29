@@ -1,12 +1,11 @@
-
 from django.urls import path
-from .views.campaign import (CampaignListView, CampaignDetailView, AdminCampaignListCreateView,
+from .views import (CampaignListView, CampaignDetailView, AdminCampaignListCreateView,
                              LotteryPaymentCreateView, MyLotteryPaymentsView, MyLotteryEntriesView,
                              AdminPaymentReviewView, LotteryWinnerListView, AdminPendingPaymentsView,
                              AdminPaymentReviewView, AdminCampaignCloseView, AdminCampaignDrawView)
 
-app_name = "lottery"
 
+app_name = "lottery"
 
 urlpatterns = [
 
