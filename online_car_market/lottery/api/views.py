@@ -26,7 +26,7 @@ from .serializers import (
     LotteryPaymentReviewSerializer,
 )
 
-from ..services.campaign_service import submit_campaign, approve_campaign, close_campaign_if_required
+from ..services.campaign_service import open_campaign, close_campaign_if_required
 from ..services.payment_service import approve_payment
 from ..services.draw_service import perform_draw
 
