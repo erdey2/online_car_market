@@ -16,7 +16,7 @@ from ..models import (
     LotteryAuditLog,
 )
 
-from ..serializers import (
+from .serializers import (
     LotteryCampaignListSerializer,
     LotteryCampaignCreateSerializer,
     LotteryPaymentListSerializer,
