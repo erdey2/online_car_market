@@ -1,11 +1,21 @@
 from rest_framework import serializers
 from django.utils import timezone
-from ..models import LotteryCampaign, LotteryPayment, LotteryEntry, LotteryWinner
+
+from ..models import (
+    LotteryCampaign,
+    LotteryPayment,
+    LotteryEntry,
+    LotteryWinner,
+)
 
 
+# CAMPAIGN LIST AND DETAIL
 class LotteryCampaignListSerializer(serializers.ModelSerializer):
 
-    car_details = serializers.StringRelatedField(source="car", read_only=True)
+    car_details = serializers.StringRelatedField(
+        source="car",
+        read_only=True,
+    )
 
     class Meta:
         model = LotteryCampaign
@@ -24,8 +34,10 @@ class LotteryCampaignListSerializer(serializers.ModelSerializer):
             "terms_conditions",
             "created_at",
         ]
+
         read_only_fields = fields
 
+# CAMPAIGN CREATION
 class LotteryCampaignCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -43,42 +55,62 @@ class LotteryCampaignCreateSerializer(serializers.ModelSerializer):
             "terms_conditions",
             "permit_reference",
         ]
+
         read_only_fields = ["id"]
 
     def validate_entry_price(self, value):
 
         if value <= 0:
-            raise serializers.ValidationError("Entry price must be greater than zero.")
+            raise serializers.ValidationError(
+                "Entry price must be greater than zero."
+            )
+
         return value
 
     def validate_max_entries(self, value):
 
         if value <= 0:
-            raise serializers.ValidationError("Maximum entries must be greater than zero.")
+            raise serializers.ValidationError(
+                "Maximum entries must be greater than zero."
+            )
+
         return value
 
     def validate(self, attrs):
+
         start_date = attrs.get("start_date")
         end_date = attrs.get("end_date")
 
-        if start_date and end_date and start_date >= end_date:
-            raise serializers.ValidationError({"end_date": "End date must be after start date."})
+        if start_date and end_date:
+
+            if start_date >= end_date:
+                raise serializers.ValidationError({
+                    "end_date": (
+                        "End date must be after start date."
+                    )
+                })
 
         if start_date and start_date <= timezone.now():
+
             raise serializers.ValidationError({
-                "start_date": "Start date must be in the future."
+                "start_date": (
+                    "Start date must be in the future."
+                )
             })
 
         return attrs
 
     def create(self, validated_data):
 
+        request = self.context["request"]
+
         return LotteryCampaign.objects.create(
-            created_by=self.context["request"].user,
+            created_by=request.user,
             status=LotteryCampaign.Status.DRAFT,
-            **validated_data
+            **validated_data,
         )
 
+# PAYMENT SUBMISSION
 class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -110,44 +142,82 @@ class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
 
     def validate_campaign(self, campaign):
 
-        if campaign.status != "open":
+        now = timezone.now()
+
+        if campaign.status != LotteryCampaign.Status.OPEN:
             raise serializers.ValidationError(
-                "This campaign is not open."
+                "This campaign is not currently open."
             )
 
-        if timezone.now() >= campaign.end_date:
+        if now < campaign.start_date:
             raise serializers.ValidationError(
-                "Campaign deadline has passed."
+                "This campaign has not started yet."
+            )
+
+        if now >= campaign.end_date:
+            raise serializers.ValidationError(
+                "The campaign deadline has passed."
+            )
+
+        if campaign.entry_price <= 0:
+            raise serializers.ValidationError(
+                "The campaign has an invalid entry price."
+            )
+
+        # Check whether the campaign has already reached capacity.
+        eligible_entries = LotteryEntry.objects.filter(
+            campaign=campaign,
+            status=LotteryEntry.Status.ACTIVE,
+            payment__status=LotteryPayment.Status.APPROVED,
+        ).count()
+
+        if eligible_entries >= campaign.max_entries:
+            raise serializers.ValidationError(
+                "This campaign has reached its maximum entry capacity."
             )
 
         return campaign
 
     def validate(self, attrs):
 
-        campaign = attrs["campaign"]
-        amount = attrs["amount"]
+        campaign = attrs.get("campaign")
+        amount = attrs.get("amount")
 
-        if amount % campaign.entry_price != 0:
-            raise serializers.ValidationError({
-                "amount": (
-                    "Amount must be a multiple of the "
-                    "campaign entry price."
-                )
-            })
+        if campaign and amount is not None:
+
+            if campaign.entry_price <= 0:
+                raise serializers.ValidationError({
+                    "campaign": "Invalid campaign entry price."
+                })
+
+            if amount % campaign.entry_price != 0:
+                raise serializers.ValidationError({
+                    "amount": (
+                        "Payment amount must be a multiple "
+                        "of the campaign entry price."
+                    )
+                })
 
         return attrs
 
     def create(self, validated_data):
 
+        request = self.context["request"]
+
         return LotteryPayment.objects.create(
-            user=self.context["request"].user,
+            user=request.user,
             status=LotteryPayment.Status.PENDING,
-            **validated_data
+            **validated_data,
         )
 
+
+# PAYMENT LIST AND DETAIL
 class LotteryPaymentListSerializer(serializers.ModelSerializer):
 
-    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
+    campaign_title = serializers.CharField(
+        source="campaign.title",
+        read_only=True,
+    )
 
     class Meta:
         model = LotteryPayment
@@ -168,27 +238,43 @@ class LotteryPaymentListSerializer(serializers.ModelSerializer):
 
         read_only_fields = fields
 
+# ADMIN PAYMENT REVIEW
 class LotteryPaymentReviewSerializer(serializers.Serializer):
 
-    action = serializers.ChoiceField(choices=["approve", "reject"])
-    rejection_reason = serializers.CharField(required=False, allow_blank=True)
+    action = serializers.ChoiceField(
+        choices=["approve", "reject"]
+    )
+
+    rejection_reason = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=2000,
+    )
 
     def validate(self, attrs):
 
         if attrs["action"] == "reject":
 
-            if not attrs.get("rejection_reason"):
+            reason = attrs.get("rejection_reason", "").strip()
+
+            if not reason:
                 raise serializers.ValidationError({
                     "rejection_reason": (
                         "A rejection reason is required."
                     )
                 })
 
+            attrs["rejection_reason"] = reason
+
         return attrs
 
+# LOTTERY ENTRIES
 class LotteryEntrySerializer(serializers.ModelSerializer):
 
-    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
+    campaign_title = serializers.CharField(
+        source="campaign.title",
+        read_only=True,
+    )
 
     class Meta:
         model = LotteryEntry
@@ -202,12 +288,21 @@ class LotteryEntrySerializer(serializers.ModelSerializer):
             "status",
             "created_at",
         ]
+
         read_only_fields = fields
 
+# LOTTERY WINNERS
 class LotteryWinnerSerializer(serializers.ModelSerializer):
 
-    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
-    ticket_number = serializers.CharField(source="entry.ticket_number", read_only=True)
+    campaign_title = serializers.CharField(
+        source="campaign.title",
+        read_only=True,
+    )
+
+    ticket_number = serializers.CharField(
+        source="entry.ticket_number",
+        read_only=True,
+    )
 
     class Meta:
         model = LotteryWinner
@@ -221,7 +316,5 @@ class LotteryWinnerSerializer(serializers.ModelSerializer):
             "prize_delivered",
             "delivery_date",
         ]
+
         read_only_fields = fields
-
-
-

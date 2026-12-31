@@ -1,83 +1,58 @@
-from django.urls import path
-from .views import (CampaignListView, CampaignDetailView, AdminCampaignListCreateView,
-                             LotteryPaymentCreateView, MyLotteryPaymentsView, MyLotteryEntriesView,
-                             AdminPaymentReviewView, LotteryWinnerListView, AdminPendingPaymentsView,
-                             AdminPaymentReviewView, AdminCampaignCloseView, AdminCampaignDrawView)
+from rest_framework.routers import DefaultRouter
 
+from .views.campaign import (
+    CampaignViewSet,
+    AdminCampaignViewSet,
+    LotteryPaymentViewSet,
+    AdminPaymentViewSet,
+    LotteryEntryViewSet,
+    LotteryWinnerViewSet,
+)
 
 app_name = "lottery"
 
-urlpatterns = [
+router = DefaultRouter()
 
-    # Public campaign endpoints
-    path(
-        "campaigns/",
-        CampaignListView.as_view(),
-        name="campaign-list"
-    ),
+# Public campaign endpoints
+router.register(
+    r"campaigns",
+    CampaignViewSet,
+    basename="campaign",
+)
 
-    path(
-        "campaigns/<int:pk>/",
-        CampaignDetailView.as_view(),
-        name="campaign-detail"
-    ),
+# Admin campaign endpoints
+router.register(
+    r"admin/campaigns",
+    AdminCampaignViewSet,
+    basename="admin-campaign",
+)
 
-    # Participant payment endpoints
-    path(
-        "payments/",
-        LotteryPaymentCreateView.as_view(),
-        name="payment-create"
-    ),
+# Participant payment endpoints
+router.register(
+    r"payments",
+    LotteryPaymentViewSet,
+    basename="payment",
+)
 
-    path(
-        "my-payments/",
-        MyLotteryPaymentsView.as_view(),
-        name="my-payments"
-    ),
+# Admin payment endpoints
+router.register(
+    r"admin/payments",
+    AdminPaymentViewSet,
+    basename="admin-payment",
+)
 
-    # Participant entry endpoints
-    path(
-        "my-entries/",
-        MyLotteryEntriesView.as_view(),
-        name="my-entries"
-    ),
+# Participant entries
+router.register(
+    r"my-entries",
+    LotteryEntryViewSet,
+    basename="my-entry",
+)
 
-    # Public winner endpoints
-    path(
-        "winners/",
-        LotteryWinnerListView.as_view(),
-        name="winner-list"
-    ),
+# Public winners
+router.register(
+    r"winners",
+    LotteryWinnerViewSet,
+    basename="winner",
+)
 
-    # Admin campaign endpoints
-    path(
-        "admin/campaigns/",
-        AdminCampaignListCreateView.as_view(),
-        name="admin-campaign-list"
-    ),
-
-    path(
-        "admin/campaigns/<int:pk>/close/",
-        AdminCampaignCloseView.as_view(),
-        name="admin-campaign-close"
-    ),
-
-    path(
-        "admin/campaigns/<int:pk>/draw/",
-        AdminCampaignDrawView.as_view(),
-        name="admin-campaign-draw"
-    ),
-
-    # Admin payment endpoints
-    path(
-        "admin/payments/",
-        AdminPendingPaymentsView.as_view(),
-        name="admin-pending-payments"
-    ),
-
-    path(
-        "admin/payments/<int:pk>/review/",
-        AdminPaymentReviewView.as_view(),
-        name="admin-payment-review"
-    ),
-]
+urlpatterns = router.urls
