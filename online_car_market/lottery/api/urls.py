@@ -1,6 +1,6 @@
 from rest_framework.routers import DefaultRouter
 
-from .views.campaign import (
+from .views import (
     CampaignViewSet,
     AdminCampaignViewSet,
     LotteryPaymentViewSet,
