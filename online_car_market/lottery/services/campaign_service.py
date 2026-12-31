@@ -10,7 +10,7 @@ from ..models import (
 
 
 @transaction.atomic
-def submit_campaign(campaign_id, admin_user):
+def open_campaign(campaign_id, admin_user):
 
     campaign = (
         LotteryCampaign.objects
@@ -20,49 +20,7 @@ def submit_campaign(campaign_id, admin_user):
 
     if campaign.status != LotteryCampaign.Status.DRAFT:
         raise ValueError(
-            "Only draft campaigns can be submitted."
-        )
-
-    now = timezone.now()
-
-    if campaign.start_date <= now:
-        raise ValueError(
-            "Campaign start date must be in the future."
-        )
-
-    if campaign.end_date <= campaign.start_date:
-        raise ValueError(
-            "Campaign end date must be after its start date."
-        )
-
-    campaign.status = LotteryCampaign.Status.PENDING_APPROVAL
-
-    campaign.save(update_fields=[
-        "status",
-        "updated_at",
-    ])
-
-    LotteryAuditLog.objects.create(
-        campaign=campaign,
-        performed_by=admin_user,
-        action="CAMPAIGN_SUBMITTED",
-        description="Campaign submitted for internal approval.",
-    )
-
-    return campaign
-
-@transaction.atomic
-def approve_campaign(campaign_id, admin_user):
-
-    campaign = (
-        LotteryCampaign.objects
-        .select_for_update()
-        .get(id=campaign_id)
-    )
-
-    if campaign.status != LotteryCampaign.Status.PENDING_APPROVAL:
-        raise ValueError(
-            "Only campaigns pending approval can be approved."
+            "Only draft campaigns can be opened."
         )
 
     now = timezone.now()
@@ -72,7 +30,7 @@ def approve_campaign(campaign_id, admin_user):
             "Campaign deadline has already passed."
         )
 
-    if campaign.start_date >= campaign.end_date:
+    if campaign.end_date <= campaign.start_date:
         raise ValueError(
             "Campaign end date must be after its start date."
         )
@@ -87,27 +45,28 @@ def approve_campaign(campaign_id, admin_user):
             "Campaign maximum entries must be greater than zero."
         )
 
-    campaign.approved_by = admin_user
-    campaign.approved_at = now
-
+    # Determine campaign status
     if campaign.start_date > now:
         campaign.status = LotteryCampaign.Status.SCHEDULED
     else:
         campaign.status = LotteryCampaign.Status.OPEN
 
+    campaign.activated_by = admin_user
+    campaign.activated_at = now
+
     campaign.save(update_fields=[
-        "approved_by",
-        "approved_at",
         "status",
+        "activated_by",
+        "activated_at",
         "updated_at",
     ])
 
     LotteryAuditLog.objects.create(
         campaign=campaign,
         performed_by=admin_user,
-        action="CAMPAIGN_APPROVED",
+        action="CAMPAIGN_OPENED",
         description=(
-            "Campaign approved internally by HuluCar administration."
+            "Campaign activated by HuluCar administration."
         ),
     )
 

@@ -89,75 +89,39 @@ class AdminCampaignViewSet(viewsets.ModelViewSet):
 
         return LotteryCampaignListSerializer
 
-    # SUBMIT CAMPAIGN
-    @extend_schema(
-        request=None,
-        responses={
-            200: OpenApiResponse(
-                description="Campaign submitted for internal approval."
-            ),
-            400: OpenApiResponse(
-                description="Campaign cannot be submitted."
-            ),
-        },
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="open",
     )
-    @action(detail=True, methods=["post"])
-    def submit(self, request, pk=None):
-
-        try:
-            campaign = submit_campaign(
-                campaign_id=pk,
-                admin_user=request.user,
-            )
-
-            return Response({
-                "message": "Campaign submitted successfully.",
-                "campaign_id": campaign.id,
-                "status": campaign.status,
-            })
-
-        except LotteryCampaign.DoesNotExist:
-            return Response(
-                {"message": "Campaign not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        except ValueError as exc:
-            return Response(
-                {"message": str(exc)},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-    # APPROVE CAMPAIGN
     @extend_schema(
         request=None,
         responses={
             200: OpenApiResponse(
-                description="Campaign approved successfully."
+                description="Campaign activated successfully."
             ),
             400: OpenApiResponse(
-                description="Campaign approval failed."
+                description="Campaign activation failed."
             ),
             404: OpenApiResponse(
                 description="Campaign not found."
             ),
         },
     )
-    @action(detail=True, methods=["post"])
-    def approve(self, request, pk=None):
+    def open(self, request, pk=None):
 
         try:
-            campaign = approve_campaign(
+            campaign = open_campaign(
                 campaign_id=pk,
                 admin_user=request.user,
             )
 
             return Response({
-                "message": "Campaign approved successfully.",
+                "message": "Campaign activated successfully.",
                 "campaign_id": campaign.id,
                 "status": campaign.status,
-                "approved_by": request.user.id,
-                "approved_at": campaign.approved_at,
+                "activated_by": request.user.id,
+                "activated_at": campaign.activated_at,
             })
 
         except LotteryCampaign.DoesNotExist:
@@ -197,7 +161,8 @@ class AdminCampaignViewSet(viewsets.ModelViewSet):
             campaign = self.get_object()
 
             closed = close_campaign_if_required(
-                campaign_id=campaign.id
+                campaign_id=campaign.id,
+                admin_user = request.user,
             )
 
             if not closed:
