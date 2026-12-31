@@ -9,7 +9,6 @@ from ..models import (
 )
 
 
-# CAMPAIGN LIST AND DETAIL
 class LotteryCampaignListSerializer(serializers.ModelSerializer):
 
     car_details = serializers.StringRelatedField(
@@ -37,7 +36,6 @@ class LotteryCampaignListSerializer(serializers.ModelSerializer):
 
         read_only_fields = fields
 
-# CAMPAIGN CREATION
 class LotteryCampaignCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -110,7 +108,6 @@ class LotteryCampaignCreateSerializer(serializers.ModelSerializer):
             **validated_data,
         )
 
-# PAYMENT SUBMISSION
 class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -209,7 +206,6 @@ class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
             status=LotteryPayment.Status.PENDING,
             **validated_data,
         )
-
 
 # PAYMENT LIST AND DETAIL
 class LotteryPaymentListSerializer(serializers.ModelSerializer):

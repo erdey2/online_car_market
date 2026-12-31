@@ -1,6 +1,7 @@
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
+from cloudinary.models import CloudinaryField
 
 class LotteryCampaign(models.Model):
 
@@ -87,7 +88,12 @@ class LotteryPayment(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     payment_method = models.CharField(max_length=30, choices=PaymentMethod.choices)
     transaction_reference = models.CharField(max_length=150)
-    receipt_image = models.ImageField(upload_to="lottery/receipts/%Y/%m/")
+    receipt_image = CloudinaryField(
+        'image',
+        folder='hulucar/lottery/receipts',
+        blank=True,
+        null=True
+    )
 
     status = models.CharField(
         max_length=30,

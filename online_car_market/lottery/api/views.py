@@ -5,6 +5,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
@@ -256,6 +257,11 @@ class LotteryPaymentViewSet(viewsets.ModelViewSet):
     create: Submit a new payment with receipt evidence.
     retrieve: View one of the authenticated user's payments.
     """
+    parser_classes = [
+        MultiPartParser,
+        FormParser,
+        JSONParser,
+    ]
 
     permission_classes = [IsAuthenticated]
     http_method_names = ["get", "post", "head", "options"]
