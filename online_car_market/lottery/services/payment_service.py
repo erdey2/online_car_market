@@ -1,8 +1,16 @@
 import secrets
 from decimal import Decimal
+
 from django.db import transaction
 from django.utils import timezone
-from ..models import LotteryCampaign, LotteryPayment, LotteryEntry, LotteryAuditLog
+
+from ..models import (
+    LotteryCampaign,
+    LotteryPayment,
+    LotteryEntry,
+    LotteryAuditLog,
+)
+
 from .campaign_service import close_campaign_if_required
 
 
@@ -10,18 +18,29 @@ def generate_ticket_number(campaign):
     """
     Generate a practically collision-resistant ticket number.
     """
+
     token = secrets.token_hex(8).upper()
+
     return f"LC{campaign.id}-{token}"
+
 
 @transaction.atomic
 def approve_payment(payment_id, admin_user):
-    payment_info = LotteryPayment.objects.only("id", "campaign_id").get(id=payment_id)
+
+    # Get campaign ID before acquiring locks.
+    payment_info = LotteryPayment.objects.only(
+        "id",
+        "campaign_id",
+    ).get(id=payment_id)
+
+    # Lock campaign first.
     campaign = (
         LotteryCampaign.objects
         .select_for_update()
         .get(id=payment_info.campaign_id)
     )
 
+    # Then lock payment.
     payment = (
         LotteryPayment.objects
         .select_for_update()
@@ -30,6 +49,9 @@ def approve_payment(payment_id, admin_user):
 
     if payment.status != LotteryPayment.Status.PENDING:
         raise ValueError("Payment is not pending.")
+
+    if payment.campaign_id != campaign.id:
+        raise ValueError("Payment campaign does not match.")
 
     if campaign.status != LotteryCampaign.Status.OPEN:
         raise ValueError("Campaign is not open.")
@@ -48,10 +70,10 @@ def approve_payment(payment_id, admin_user):
     if payment.amount <= Decimal("0"):
         raise ValueError("Invalid payment amount.")
 
-    if payment.campaign_id != campaign.id:
-        raise ValueError("Payment campaign does not match.")
-
-    entry_count_decimal = payment.amount / campaign.entry_price
+    # Calculate the number of entries.
+    entry_count_decimal = (
+        payment.amount / campaign.entry_price
+    )
 
     if entry_count_decimal != entry_count_decimal.to_integral_value():
         raise ValueError(
@@ -60,6 +82,7 @@ def approve_payment(payment_id, admin_user):
 
     entry_count = int(entry_count_decimal)
 
+    # Count only eligible entries.
     existing_count = LotteryEntry.objects.filter(
         campaign=campaign,
         status=LotteryEntry.Status.ACTIVE,
@@ -68,27 +91,32 @@ def approve_payment(payment_id, admin_user):
 
     remaining = campaign.max_entries - existing_count
 
+    if remaining <= 0:
+        raise ValueError(
+            "Campaign has reached its maximum entry capacity."
+        )
+
     if entry_count > remaining:
         raise ValueError(
             f"Only {remaining} entries remain in this campaign."
         )
 
-    # Approve the payment.
+    # Approve payment.
     payment.status = LotteryPayment.Status.APPROVED
     payment.verified_by = admin_user
     payment.verified_at = now
-    payment.save(
-        update_fields=[
-            "status",
-            "verified_by",
-            "verified_at",
-        ]
-    )
 
-    # Generate tickets.
+    payment.save(update_fields=[
+        "status",
+        "verified_by",
+        "verified_at",
+    ])
+
+    # Generate entries.
     entries = []
 
     for _ in range(entry_count):
+
         entries.append(
             LotteryEntry(
                 campaign=campaign,
@@ -101,18 +129,22 @@ def approve_payment(payment_id, admin_user):
 
     LotteryEntry.objects.bulk_create(entries)
 
-    # Record the administrative action.
+    # Audit log.
     LotteryAuditLog.objects.create(
         campaign=campaign,
         performed_by=admin_user,
         action="PAYMENT_APPROVED",
         description=(
             f"Payment {payment.id} approved. "
-            f"{entry_count} entries generated."
+            f"Amount: {payment.amount}. "
+            f"Generated entries: {entry_count}."
         ),
     )
 
-    # Close the campaign if its capacity has been reached.
-    close_campaign_if_required(campaign.id)
+    # Close campaign if capacity has been reached.
+    close_campaign_if_required(
+        campaign_id=campaign.id,
+        admin_user=admin_user,
+    )
 
     return entries

@@ -26,11 +26,7 @@ from .serializers import (
     LotteryPaymentReviewSerializer,
 )
 
-from ..services.campaign_service import (
-    close_campaign_if_required,
-    approve_campaign,
-)
-
+from ..services.campaign_service import submit_campaign, approve_campaign, close_campaign_if_required
 from ..services.payment_service import approve_payment
 from ..services.draw_service import perform_draw
 
@@ -107,58 +103,30 @@ class AdminCampaignViewSet(viewsets.ModelViewSet):
     )
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
-        """
-        Submit a draft campaign for internal admin approval.
-        """
-        with transaction.atomic():
 
-            campaign = self.get_object()
-
-            if campaign.status != LotteryCampaign.Status.DRAFT:
-                return Response(
-                    {
-                        "message": "Only draft campaigns can be submitted."
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            now = timezone.now()
-
-            if campaign.start_date <= now:
-                return Response(
-                    {
-                        "message": "Campaign start date must be in the future."
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            if campaign.end_date <= campaign.start_date:
-                return Response(
-                    {
-                        "message": "Campaign end date must be after its start date."
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            campaign.status = LotteryCampaign.Status.PENDING_APPROVAL
-
-            campaign.save(update_fields=[
-                "status",
-                "updated_at",
-            ])
-
-            LotteryAuditLog.objects.create(
-                campaign=campaign,
-                performed_by=request.user,
-                action="CAMPAIGN_SUBMITTED",
-                description="Campaign submitted for internal approval.",
+        try:
+            campaign = submit_campaign(
+                campaign_id=pk,
+                admin_user=request.user,
             )
 
-        return Response({
-            "message": "Campaign submitted successfully.",
-            "campaign_id": campaign.id,
-            "status": campaign.status,
-        })
+            return Response({
+                "message": "Campaign submitted successfully.",
+                "campaign_id": campaign.id,
+                "status": campaign.status,
+            })
+
+        except LotteryCampaign.DoesNotExist:
+            return Response(
+                {"message": "Campaign not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        except ValueError as exc:
+            return Response(
+                {"message": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
     # APPROVE CAMPAIGN
     @extend_schema(
@@ -177,26 +145,12 @@ class AdminCampaignViewSet(viewsets.ModelViewSet):
     )
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-        """
-        Internally approve a submitted campaign.
-        """
 
         try:
-            with transaction.atomic():
-
-                campaign = approve_campaign(
-                    campaign_id=pk,
-                    admin_user=request.user,
-                )
-
-                LotteryAuditLog.objects.create(
-                    campaign=campaign,
-                    performed_by=request.user,
-                    action="CAMPAIGN_APPROVED",
-                    description=(
-                        "Campaign approved internally by HuluCar administration."
-                    ),
-                )
+            campaign = approve_campaign(
+                campaign_id=pk,
+                admin_user=request.user,
+            )
 
             return Response({
                 "message": "Campaign approved successfully.",
@@ -256,13 +210,6 @@ class AdminCampaignViewSet(viewsets.ModelViewSet):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-
-            LotteryAuditLog.objects.create(
-                campaign=campaign,
-                performed_by=request.user,
-                action="CAMPAIGN_CLOSED",
-                description="Campaign closed by administrator.",
-            )
 
             return Response({
                 "message": "Campaign closed successfully."
