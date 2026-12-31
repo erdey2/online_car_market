@@ -250,13 +250,7 @@ class AdminCampaignViewSet(viewsets.ModelViewSet):
 
 # USER PAYMENT MANAGEMENT
 class LotteryPaymentViewSet(viewsets.ModelViewSet):
-    """
-    Participant payment management.
 
-    list: View the authenticated user's payments.
-    create: Submit a new payment with receipt evidence.
-    retrieve: View one of the authenticated user's payments.
-    """
     parser_classes = [
         MultiPartParser,
         FormParser,
@@ -264,7 +258,13 @@ class LotteryPaymentViewSet(viewsets.ModelViewSet):
     ]
 
     permission_classes = [IsAuthenticated]
-    http_method_names = ["get", "post", "head", "options"]
+
+    http_method_names = [
+        "get",
+        "post",
+        "head",
+        "options",
+    ]
 
     def get_queryset(self):
 
@@ -281,6 +281,23 @@ class LotteryPaymentViewSet(viewsets.ModelViewSet):
             return LotteryPaymentCreateSerializer
 
         return LotteryPaymentListSerializer
+
+    def create(self, request, *args, **kwargs):
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        payment = serializer.save()
+
+        response_serializer = LotteryPaymentListSerializer(
+            payment,
+            context=self.get_serializer_context(),
+        )
+
+        return Response(
+            response_serializer.data,
+            status=status.HTTP_201_CREATED,
+        )
 
 # ADMIN PAYMENT MANAGEMENT
 class AdminPaymentViewSet(viewsets.ReadOnlyModelViewSet):

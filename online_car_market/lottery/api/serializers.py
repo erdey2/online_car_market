@@ -110,6 +110,11 @@ class LotteryCampaignCreateSerializer(serializers.ModelSerializer):
 
 class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
 
+    receipt_image = serializers.ImageField(
+        required=True,
+        allow_null=False,
+    )
+
     class Meta:
         model = LotteryPayment
 
@@ -129,16 +134,13 @@ class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
         ]
 
     def validate_amount(self, value):
-
         if value <= 0:
             raise serializers.ValidationError(
                 "Payment amount must be greater than zero."
             )
-
         return value
 
     def validate_campaign(self, campaign):
-
         now = timezone.now()
 
         if campaign.status != LotteryCampaign.Status.OPEN:
@@ -161,7 +163,6 @@ class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
                 "The campaign has an invalid entry price."
             )
 
-        # Check whether the campaign has already reached capacity.
         eligible_entries = LotteryEntry.objects.filter(
             campaign=campaign,
             status=LotteryEntry.Status.ACTIVE,
@@ -176,12 +177,10 @@ class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
         return campaign
 
     def validate(self, attrs):
-
         campaign = attrs.get("campaign")
         amount = attrs.get("amount")
 
         if campaign and amount is not None:
-
             if campaign.entry_price <= 0:
                 raise serializers.ValidationError({
                     "campaign": "Invalid campaign entry price."
@@ -198,7 +197,6 @@ class LotteryPaymentCreateSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-
         request = self.context["request"]
 
         return LotteryPayment.objects.create(
@@ -214,6 +212,8 @@ class LotteryPaymentListSerializer(serializers.ModelSerializer):
         source="campaign.title",
         read_only=True,
     )
+
+    receipt_image = serializers.SerializerMethodField()
 
     class Meta:
         model = LotteryPayment
@@ -233,6 +233,13 @@ class LotteryPaymentListSerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = fields
+
+    def get_receipt_image(self, obj):
+
+        if not obj.receipt_image:
+            return None
+
+        return obj.receipt_image.build_url(secure=True)
 
 # ADMIN PAYMENT REVIEW
 class LotteryPaymentReviewSerializer(serializers.Serializer):
