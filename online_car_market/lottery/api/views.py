@@ -80,7 +80,7 @@ class AdminCampaignViewSet(viewsets.ModelViewSet):
         return LotteryCampaign.objects.all().select_related(
             "car",
             "created_by",
-            "approved_by",
+            "activated_by",
         ).order_by("-created_at")
 
     def get_serializer_class(self):
