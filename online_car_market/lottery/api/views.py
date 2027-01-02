@@ -39,17 +39,27 @@ class CampaignViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Public campaign listing and campaign details.
     """
-
     serializer_class = LotteryCampaignListSerializer
     permission_classes = [AllowAny]
 
     def get_queryset(self):
 
-        queryset = LotteryCampaign.objects.select_related(
-            "car"
-        ).prefetch_related(
-            "car__images"
-        ).order_by("-created_at")
+        queryset = (
+            LotteryCampaign.objects
+            .select_related(
+                "car",
+                "car__make_ref",
+                "car__model_ref",
+                "car__dealer",
+                "car__broker",
+            )
+            .prefetch_related(
+                "car__images",
+                "car__inspections",
+                "car__inspections__verified_by",
+            )
+            .order_by("-created_at")
+        )
 
         if self.action == "list":
             return queryset.filter(

@@ -1,14 +1,12 @@
 from rest_framework import serializers
 from django.utils import timezone
 from ..models import LotteryCampaign, LotteryPayment, LotteryEntry, LotteryWinner
+from online_car_market.inventory.api.serializers import CarDetailSerializer
 
 
 class LotteryCampaignListSerializer(serializers.ModelSerializer):
 
-    car_details = serializers.StringRelatedField(
-        source="car",
-        read_only=True,
-    )
+    car_details = CarDetailSerializer(source="car", read_only=True)
     car_image = serializers.SerializerMethodField()
 
     class Meta:
