@@ -39,24 +39,31 @@ class CampaignViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Public campaign listing and campaign details.
     """
+
     serializer_class = LotteryCampaignListSerializer
     permission_classes = [AllowAny]
 
     def get_queryset(self):
 
-        if self.action == "list":
-            return LotteryCampaign.objects.filter(
-                status=LotteryCampaign.Status.OPEN
-            ).order_by("-created_at")
+        queryset = LotteryCampaign.objects.select_related(
+            "car"
+        ).prefetch_related(
+            "car__images"
+        ).order_by("-created_at")
 
-        return LotteryCampaign.objects.filter(
+        if self.action == "list":
+            return queryset.filter(
+                status=LotteryCampaign.Status.OPEN
+            )
+
+        return queryset.filter(
             status__in=[
                 LotteryCampaign.Status.OPEN,
                 LotteryCampaign.Status.CLOSED,
                 LotteryCampaign.Status.DRAWN,
                 LotteryCampaign.Status.COMPLETED,
             ]
-        ).order_by("-created_at")
+        )
 
 # ADMIN CAMPAIGN MANAGEMENT
 class AdminCampaignViewSet(viewsets.ModelViewSet):

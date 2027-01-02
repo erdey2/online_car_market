@@ -1,12 +1,6 @@
 from rest_framework import serializers
 from django.utils import timezone
-
-from ..models import (
-    LotteryCampaign,
-    LotteryPayment,
-    LotteryEntry,
-    LotteryWinner,
-)
+from ..models import LotteryCampaign, LotteryPayment, LotteryEntry, LotteryWinner
 
 
 class LotteryCampaignListSerializer(serializers.ModelSerializer):
@@ -15,6 +9,7 @@ class LotteryCampaignListSerializer(serializers.ModelSerializer):
         source="car",
         read_only=True,
     )
+    car_image = serializers.SerializerMethodField()
 
     class Meta:
         model = LotteryCampaign
@@ -25,6 +20,7 @@ class LotteryCampaignListSerializer(serializers.ModelSerializer):
             "description",
             "car",
             "car_details",
+            "car_image",
             "entry_price",
             "max_entries",
             "start_date",
@@ -35,6 +31,14 @@ class LotteryCampaignListSerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = fields
+
+    def get_car_image(self, obj):
+        car_image = obj.car.images.first()
+
+        if car_image and car_image.image:
+            return car_image.image.build_url(secure=True)
+
+        return None
 
 class LotteryCampaignCreateSerializer(serializers.ModelSerializer):
 
